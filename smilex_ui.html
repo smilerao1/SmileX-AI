@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SmileX AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --cyan: #00f5ff;
+    --blue: #0080ff;
+    --glow: 0 0 20px #00f5ff88;
+    --glow-strong: 0 0 40px #00f5ffcc;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#000a14;
+    color:var(--cyan);
+    font-family:'Rajdhani',sans-serif;
+    height:100vh;
+    overflow:hidden;
+    cursor:crosshair;
+    user-select:none;
+  }
+  .grid-bg {
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.04) 1px, transparent 1px);
+    background-size:50px 50px;
+    animation:gridPulse 4s ease-in-out infinite;
+    z-index:0;
+  }
+  @keyframes gridPulse { 0%,100%{opacity:.5} 50%{opacity:1} }
+  .scanline {
+    position:fixed; top:-100%; left:0;
+    width:100%; height:2px;
+    background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+    animation:scan 6s linear infinite;
+    z-index:1; opacity:.4;
+  }
+  @keyframes scan { to{top:110%} }
+  .container {
+    position:relative; z-index:2; height:100vh;
+    display:grid;
+    grid-template-columns:240px 1fr 240px;
+    grid-template-rows:70px 1fr 160px;
+    gap:10px; padding:10px;
+  }
+  .header {
+    grid-column:1/-1;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid rgba(0,245,255,0.3);
+    padding-bottom:8px;
+  }
+  .logo {
+    font-family:'Orbitron',monospace; font-size:1.8rem; font-weight:900;
+    letter-spacing:8px; text-shadow:var(--glow-strong);
+    animation:logoPulse 3s ease-in-out infinite;
+  }
+  @keyframes logoPulse {
+    0%,100%{text-shadow:0 0 20px #00f5ff88}
+    50%{text-shadow:0 0 50px #00f5ffff,0 0 80px #0080ff88}
+  }
+  .status-bar { display:flex; gap:20px; align-items:center; font-size:.7rem; letter-spacing:2px; }
+  .status-item { display:flex; align-items:center; gap:6px; opacity:.7; }
+  .status-dot {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--cyan); box-shadow:var(--glow);
+    animation:blink 2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .time-display { font-family:'Orbitron',monospace; font-size:1rem; text-shadow:var(--glow); }
+  .panel {
+    border:1px solid rgba(0,245,255,0.25);
+    background:rgba(0,20,40,0.7);
+    backdrop-filter:blur(10px);
+    border-radius:4px; padding:12px;
+    position:relative; overflow:hidden;
+  }
+  .panel::before {
+    content:''; position:absolute; top:0; left:0;
+    width:3px; height:100%;
+    background:linear-gradient(to bottom,transparent,var(--cyan),transparent);
+    animation:sidePulse 3s ease-in-out infinite;
+  }
+  @keyframes sidePulse { 0%,100%{opacity:.3} 50%{opacity:1} }
+  .panel-title {
+    font-family:'Orbitron',monospace; font-size:.55rem;
+    letter-spacing:3px; opacity:.6; margin-bottom:10px; text-transform:uppercase;
+  }
+  .corner { position:absolute; width:10px; height:10px; }
+  .corner-tl{top:0;left:0;border-top:2px solid var(--cyan);border-left:2px solid var(--cyan)}
+  .corner-tr{top:0;right:0;border-top:2px solid var(--cyan);border-right:2px solid var(--cyan)}
+  .corner-bl{bottom:0;left:0;border-bottom:2px solid var(--cyan);border-left:2px solid var(--cyan)}
+  .corner-br{bottom:0;right:0;border-bottom:2px solid var(--cyan);border-right:2px solid var(--cyan)}
+  .panel-left { display:flex; flex-direction:column; gap:10px; }
+  .stat-row { display:flex; justify-content:space-between; font-size:.78rem; margin-bottom:6px; align-items:center; }
+  .stat-label { opacity:.6; letter-spacing:1px; }
+  .stat-value { font-family:'Orbitron',monospace; font-size:.7rem; }
+  .bar-track { height:3px; background:rgba(0,245,255,.1); border-radius:2px; margin-bottom:10px; }
+  .bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--blue),var(--cyan)); box-shadow:0 0 8px var(--cyan); transition:width 1s ease; }
+  .arc-display { display:flex; justify-content:center; align-items:center; padding:8px 0; }
+  .arc-svg { filter:drop-shadow(0 0 8px #00f5ff66); }
+  .panel-center {
+    display:flex; flex-direction:column;
+    border:1px solid rgba(0,245,255,.25);
+    background:rgba(0,20,40,.6);
+    backdrop-filter:blur(10px);
+    border-radius:4px; padding:16px; position:relative; overflow:hidden;
+  }
+  .orb-container { display:flex; justify-content:center; align-items:center; flex:1; position:relative; }
+  .orb-ring {
+    position:absolute; border-radius:50%;
+    border:1px solid rgba(0,245,255,.3);
+    animation:rotate linear infinite;
+  }
+  .orb-ring:nth-child(1){width:200px;height:200px;animation-duration:8s}
+  .orb-ring:nth-child(2){width:165px;height:165px;animation-duration:6s;animation-direction:reverse;border-style:dashed}
+  .orb-ring:nth-child(3){width:230px;height:230px;animation-duration:12s;opacity:.4}
+  @keyframes rotate{to{transform:rotate(360deg)}}
+  .orb-core {
+    width:110px; height:110px; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#00f5ff33,#001428 70%);
+    border:2px solid var(--cyan);
+    box-shadow:0 0 30px #00f5ff44,inset 0 0 30px #00f5ff22;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    position:relative; z-index:2; transition:all .3s;
+    cursor:pointer;
+  }
+  .orb-core.listening { box-shadow:0 0 60px #00f5ffaa,inset 0 0 40px #00f5ff44; border-color:#fff; animation:orbPulse .8s ease-in-out infinite; }
+  .orb-core.speaking { box-shadow:0 0 60px #0080ffaa,inset 0 0 40px #0080ff44; border-color:var(--blue); }
+  .orb-core.thinking { box-shadow:0 0 60px #ffaa0088,inset 0 0 40px #ffaa0022; border-color:#ffaa00; }
+  .orb-core.wake { box-shadow:0 0 80px #00ff88cc,inset 0 0 50px #00ff8844; border-color:#00ff88; animation:orbPulse .5s ease-in-out infinite; }
+  @keyframes orbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .orb-icon { font-size:1.8rem; margin-bottom:4px; filter:drop-shadow(0 0 8px var(--cyan)); }
+  .orb-status { font-family:'Orbitron',monospace; font-size:.5rem; letter-spacing:2px; opacity:.8; }
+  .wave-bars { position:absolute; bottom:-28px; display:flex; gap:3px; align-items:flex-end; height:28px; opacity:0; transition:opacity .3s; }
+  .wave-bars.active{opacity:1}
+  .wave-bar { width:4px; background:var(--cyan); border-radius:2px; box-shadow:0 0 6px var(--cyan); animation:wave .6s ease-in-out infinite; }
+  .wave-bar:nth-child(2){animation-delay:.1s}
+  .wave-bar:nth-child(3){animation-delay:.2s}
+  .wave-bar:nth-child(4){animation-delay:.3s}
+  .wave-bar:nth-child(5){animation-delay:.4s}
+  @keyframes wave{0%,100%{height:4px}50%{height:22px}}
+  .chat-log {
+    height:130px; overflow-y:auto;
+    border-top:1px solid rgba(0,245,255,.15);
+    padding-top:10px; margin-top:10px;
+    scrollbar-width:thin; scrollbar-color:var(--cyan) transparent;
+  }
+  .chat-msg { font-size:.8rem; margin-bottom:7px; line-height:1.4; animation:fadeIn .4s ease; }
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .chat-msg.user{color:rgba(0,245,255,.7)}
+  .chat-msg.user::before{content:'▶ YOU: ';font-family:'Orbitron',monospace;font-size:.55rem}
+  .chat-msg.ai{color:#fff}
+  .chat-msg.ai::before{content:'◈ SMILEX: ';font-family:'Orbitron',monospace;font-size:.55rem;color:var(--cyan)}
+  .chat-msg.system{color:rgba(0,245,255,.4);font-size:.7rem;font-style:italic}
+  .panel-right { display:flex; flex-direction:column; gap:10px; }
+  .command-list{list-style:none}
+  .command-list li{font-size:.72rem;padding:4px 0;border-bottom:1px solid rgba(0,245,255,.08);opacity:.7;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+  .command-list li::before{content:'›';color:var(--cyan);font-size:1rem}
+  .panel-bottom { grid-column:1/-1; display:flex; gap:10px; align-items:center; }
+  .input-area {
+    flex:1; border:1px solid rgba(0,245,255,.3);
+    background:rgba(0,20,40,.8); border-radius:4px;
+    padding:10px 16px; display:flex; gap:10px; align-items:center; position:relative;
+  }
+  .text-input {
+    flex:1; background:transparent; border:none; outline:none;
+    color:var(--cyan); font-family:'Rajdhani',sans-serif;
+    font-size:.95rem; letter-spacing:1px;
+  }
+  .text-input::placeholder{color:rgba(0,245,255,.3)}
+  .btn {
+    font-family:'Orbitron',monospace; font-size:.6rem; letter-spacing:2px;
+    padding:10px 18px; border:1px solid var(--cyan);
+    background:transparent; color:var(--cyan); border-radius:3px;
+    cursor:pointer; transition:all .2s; text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .btn:hover{background:rgba(0,245,255,.15);box-shadow:var(--glow)}
+  .btn.active{background:rgba(0,245,255,.2);box-shadow:var(--glow-strong);animation:btnPulse 1s ease-in-out infinite}
+  @keyframes btnPulse{0%,100%{box-shadow:0 0 20px #00f5ff88}50%{box-shadow:0 0 40px #00f5ffcc}}
+  .btn-danger{border-color:#ff4466;color:#ff4466}
+  .btn-danger:hover{background:rgba(255,68,102,.15);box-shadow:0 0 20px #ff446688}
+  .btn-green{border-color:#00ff88;color:#00ff88}
+  .btn-green:hover{background:rgba(0,255,136,.15);box-shadow:0 0 20px #00ff8888}
+  .btn-wake { border-color:#ffaa00; color:#ffaa00; }
+  .btn-wake:hover{background:rgba(255,170,0,.15);box-shadow:0 0 20px #ffaa0088}
+  .btn-wake.active{background:rgba(255,170,0,.2);border-color:#ffaa00;color:#ffaa00;box-shadow:0 0 30px #ffaa00aa;animation:btnPulse 1s ease-in-out infinite}
+  .tooltip {
+    position:fixed; bottom:180px; left:50%; transform:translateX(-50%);
+    background:rgba(0,20,40,.95); border:1px solid var(--cyan);
+    border-radius:4px; padding:8px 18px; font-size:.75rem;
+    box-shadow:var(--glow); opacity:0; transition:opacity .3s;
+    pointer-events:none; letter-spacing:1px; z-index:50;
+  }
+  .tooltip.show{opacity:1}
+  /* Wake word indicator */
+  .wake-indicator {
+    position:fixed; top:80px; right:20px; z-index:100;
+    font-family:'Orbitron',monospace; font-size:.5rem; letter-spacing:2px;
+    padding:5px 10px; border-radius:3px;
+    border:1px solid rgba(255,170,0,.4);
+    background:rgba(255,170,0,.1);
+    color:#ffaa00; opacity:0; transition:opacity .5s;
+  }
+  .wake-indicator.active { opacity:1; animation:wakeGlow 1.5s ease-in-out infinite; }
+  @keyframes wakeGlow { 0%,100%{box-shadow:0 0 5px #ffaa0044} 50%{box-shadow:0 0 15px #ffaa00aa} }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="scanline"></div>
+<div class="tooltip" id="tooltip"></div>
+<div class="wake-indicator" id="wake-indicator">👂 WAKE WORD ACTIVE</div>
+
+<div class="container">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">SMILEX</div>
+    <div class="status-bar">
+      <div class="status-item"><div class="status-dot"></div> SYSTEM ONLINE</div>
+      <div class="status-item"><div class="status-dot" style="background:#00ff88;box-shadow:0 0 10px #00ff88"></div> AI CONNECTED</div>
+      <div class="status-item" id="wake-status-item"><div class="status-dot" id="wake-dot" style="background:#ffaa00;box-shadow:0 0 10px #ffaa00;animation:none;opacity:.3"></div> <span id="wake-label">WAKE WORD OFF</span></div>
+    </div>
+    <div class="time-display" id="clock">00:00:00</div>
+  </div>
+
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+    <div class="panel">
+      <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+      <div class="panel-title">◈ System Status</div>
+      <div class="stat-row"><span class="stat-label">CPU</span><span class="stat-value" id="cpu">--</span></div>
+      <div class="bar-track"><div class="bar-fill" id="cpu-bar" style="width:0%"></div></div>
+      <div class="stat-row"><span class="stat-label">MEMORY</span><span class="stat-value" id="mem">--</span></div>
+      <div class="bar-track"><div class="bar-fill" id="mem-bar" style="width:0%"></div></div>
+      <div class="stat-row"><span class="stat-label">NETWORK</span><span class="stat-value">ACTIVE</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:72%"></div></div>
+      <div class="stat-row"><span class="stat-label">AI MODEL</span><span class="stat-value">LLAMA-3</span></div>
+      <div class="stat-row"><span class="stat-label">SESSION</span><span class="stat-value" id="session-time">00:00</span></div>
+    </div>
+    <div class="panel" style="flex:1">
+      <div class="panel-title">◈ Arc Reactor</div>
+      <div class="arc-display">
+        <svg class="arc-svg" width="130" height="130" viewBox="0 0 140 140">
+          <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(0,245,255,0.1)" stroke-width="1"/>
+          <circle cx="70" cy="70" r="60" fill="none" stroke="url(#arcGrad)" stroke-width="2"
+            stroke-dasharray="377" stroke-dashoffset="94"
+            style="transform-origin:70px 70px;animation:rotate 4s linear infinite"/>
+          <circle cx="70" cy="70" r="45" fill="none" stroke="rgba(0,245,255,0.15)" stroke-width="1"/>
+          <circle cx="70" cy="70" r="45" fill="none" stroke="rgba(0,245,255,0.5)" stroke-width="1.5"
+            stroke-dasharray="283" stroke-dashoffset="200"
+            style="transform-origin:70px 70px;animation:rotate 3s linear infinite reverse"/>
+          <circle cx="70" cy="70" r="30" fill="rgba(0,245,255,0.05)" stroke="rgba(0,245,255,0.4)" stroke-width="2"/>
+          <circle cx="70" cy="70" r="18" fill="rgba(0,245,255,0.1)" stroke="rgba(0,245,255,0.8)" stroke-width="1.5"/>
+          <circle cx="70" cy="70" r="8" fill="rgba(0,245,255,0.6)">
+            <animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite"/>
+          </circle>
+          <line x1="70" y1="10" x2="70" y2="40" stroke="rgba(0,245,255,0.3)" stroke-width="1"/>
+          <line x1="70" y1="100" x2="70" y2="130" stroke="rgba(0,245,255,0.3)" stroke-width="1"/>
+          <line x1="10" y1="70" x2="40" y2="70" stroke="rgba(0,245,255,0.3)" stroke-width="1"/>
+          <line x1="100" y1="70" x2="130" y2="70" stroke="rgba(0,245,255,0.3)" stroke-width="1"/>
+          <defs>
+            <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0080ff"/>
+              <stop offset="100%" stop-color="#00f5ff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div style="text-align:center;font-family:'Orbitron',monospace;font-size:.55rem;opacity:.5;letter-spacing:3px;margin-top:6px">POWER: 100%</div>
+    </div>
+  </div>
+
+  <!-- CENTER PANEL -->
+  <div class="panel-center">
+    <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+    <div style="font-family:'Orbitron',monospace;font-size:.55rem;letter-spacing:3px;opacity:.5;margin-bottom:8px">◈ NEURAL INTERFACE — CLICK ORB OR SAY "HEY SMILEX"</div>
+    <div class="orb-container">
+      <div class="orb-ring"></div>
+      <div class="orb-ring"></div>
+      <div class="orb-ring"></div>
+      <div class="orb-core" id="orb" onclick="toggleMic()" title="Click to speak or say Hey SmileX">
+        <div class="orb-icon">◈</div>
+        <div class="orb-status" id="orb-status">STANDBY</div>
+      </div>
+      <div class="wave-bars" id="wave-bars">
+        <div class="wave-bar" style="height:8px"></div>
+        <div class="wave-bar" style="height:16px"></div>
+        <div class="wave-bar" style="height:24px"></div>
+        <div class="wave-bar" style="height:16px"></div>
+        <div class="wave-bar" style="height:8px"></div>
+      </div>
+    </div>
+    <div class="chat-log" id="chat-log">
+      <div class="chat-msg system">— SmileX initialized. Say "Hey SmileX" to wake me up! —</div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right">
+    <div class="panel">
+      <div class="panel-title">◈ Voice Commands</div>
+      <ul class="command-list">
+        <li>Hey SmileX (wake word)</li>
+        <li>Open Chrome / YouTube</li>
+        <li>Open Facebook / Instagram</li>
+        <li>Search [anything]</li>
+        <li>Open Notepad / Calculator</li>
+        <li>Take a screenshot</li>
+        <li>Volume up / down / mute</li>
+        <li>Lock my PC</li>
+        <li>Shutdown / Restart PC</li>
+      </ul>
+    </div>
+    <div class="panel" style="flex:1">
+      <div class="panel-title">◈ Activity Log</div>
+      <div id="activity-log" style="font-size:.7rem;opacity:.6;line-height:1.8;overflow-y:auto;max-height:130px">
+        <div>► System boot complete</div>
+        <div>► Voice engine loaded</div>
+        <div>► AI model connected</div>
+        <div>► Awaiting command...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM -->
+  <div class="panel-bottom">
+    <div class="input-area">
+      <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+      <input class="text-input" id="text-input" placeholder="Type a command or question and press Enter..." autocomplete="off"/>
+      <button class="btn" onclick="sendText()">SEND</button>
+    </div>
+    <button class="btn btn-green" id="mic-btn" onclick="toggleMic()">🎙 SPEAK</button>
+    <button class="btn btn-wake" id="wake-btn" onclick="toggleWakeWord()">👂 WAKE WORD</button>
+    <button class="btn btn-danger" onclick="shutdownUI()">⏻ OFF</button>
+  </div>
+</div>
+
+<script>
+const GROQ_API_KEY = "PASTE_YOUR_GROQ_API_KEY_HERE";
+let conversationHistory = [];
+let micActive = false;
+let recognition = null;
+
+// ── Wake Word System ───────────────────────────────────
+let wakeWordActive = false;
+let wakeRecognition = null;
+const WAKE_WORDS = ['hey smilex', 'hey smile x', 'hey smilax', 'ok smilex', 'smilex'];
+
+function toggleWakeWord() {
+  if (wakeWordActive) {
+    stopWakeWord();
+  } else {
+    startWakeWord();
+  }
+}
+
+function startWakeWord() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    showTooltip('❌ Use Google Chrome for wake word!');
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  wakeRecognition = new SR();
+  wakeRecognition.lang = 'en-US';
+  wakeRecognition.continuous = true;
+  wakeRecognition.interimResults = true;
+
+  wakeRecognition.onresult = (e) => {
+    if (micActive) return; // don't intercept if already in command mode
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const transcript = e.results[i][0].transcript.toLowerCase().trim();
+      if (WAKE_WORDS.some(w => transcript.includes(w))) {
+        onWakeWordDetected();
+        return;
+      }
+    }
+  };
+
+  wakeRecognition.onerror = (e) => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    // restart on other errors
+    if (wakeWordActive) setTimeout(startWakeWordListener, 1000);
+  };
+
+  wakeRecognition.onend = () => {
+    // restart automatically to keep listening
+    if (wakeWordActive && !micActive) {
+      setTimeout(startWakeWordListener, 300);
+    }
+  };
+
+  wakeWordActive = true;
+  startWakeWordListener();
+  updateWakeUI(true);
+  addActivity('Wake word activated — say "Hey SmileX"');
+  showTooltip('👂 Wake word ON — say "Hey SmileX" anytime!', 3000);
+}
+
+function startWakeWordListener() {
+  if (!wakeWordActive || micActive) return;
+  try { wakeRecognition.start(); } catch(e) {}
+}
+
+function stopWakeWord() {
+  wakeWordActive = false;
+  try { wakeRecognition && wakeRecognition.stop(); } catch(e) {}
+  wakeRecognition = null;
+  updateWakeUI(false);
+  addActivity('Wake word deactivated');
+  showTooltip('Wake word OFF', 2000);
+}
+
+function updateWakeUI(on) {
+  const btn = document.getElementById('wake-btn');
+  const dot = document.getElementById('wake-dot');
+  const label = document.getElementById('wake-label');
+  const indicator = document.getElementById('wake-indicator');
+  if (on) {
+    btn.classList.add('active');
+    btn.textContent = '👂 LISTENING...';
+    dot.style.opacity = '1';
+    label.textContent = 'WAKE WORD ON';
+    indicator.classList.add('active');
+  } else {
+    btn.classList.remove('active');
+    btn.textContent = '👂 WAKE WORD';
+    dot.style.opacity = '.3';
+    label.textContent = 'WAKE WORD OFF';
+    indicator.classList.remove('active');
+  }
+}
+
+function onWakeWordDetected() {
+  if (micActive) return;
+  // stop wake listener temporarily
+  try { wakeRecognition && wakeRecognition.stop(); } catch(e) {}
+
+  // Flash wake effect
+  const orb = document.getElementById('orb');
+  orb.classList.add('wake');
+  document.getElementById('orb-status').textContent = 'WAKE!';
+  showTooltip('🟢 Hey! Listening for your command...', 3000);
+  addActivity('Wake word detected!');
+
+  // Speak wake response
+  speakText("Yes? I'm listening.");
+
+  // After speaking, start command listening
+  setTimeout(() => {
+    orb.classList.remove('wake');
+    startCommandListening();
+  }, 1200);
+}
+
+function startCommandListening() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  micActive = true;
+  document.getElementById('mic-btn').classList.add('active');
+  document.getElementById('mic-btn').textContent = '⏹ STOP';
+  setOrbState('listening');
+
+  recognition.onresult = async (e) => {
+    const text = e.results[0][0].transcript;
+    micActive = false;
+    document.getElementById('mic-btn').classList.remove('active');
+    document.getElementById('mic-btn').textContent = '🎙 SPEAK';
+    await processInput(text);
+    // Resume wake word after command is done
+    if (wakeWordActive) setTimeout(startWakeWordListener, 2000);
+  };
+
+  recognition.onerror = recognition.onend = () => {
+    if (!micActive) return;
+    micActive = false;
+    document.getElementById('mic-btn').classList.remove('active');
+    document.getElementById('mic-btn').textContent = '🎙 SPEAK';
+    if (!document.getElementById('orb').classList.contains('speaking'))
+      setOrbState('standby');
+    // Resume wake word
+    if (wakeWordActive) setTimeout(startWakeWordListener, 1000);
+  };
+
+  recognition.start();
+}
+
+// ── Clock ──────────────────────────────────────────────
+setInterval(() => {
+  document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8);
+}, 1000);
+
+// ── Session Timer ──────────────────────────────────────
+let sec = 0;
+setInterval(() => {
+  sec++;
+  const m = String(Math.floor(sec/60)).padStart(2,'0');
+  const s = String(sec%60).padStart(2,'0');
+  document.getElementById('session-time').textContent = `${m}:${s}`;
+}, 1000);
+
+// ── Stats ──────────────────────────────────────────────
+function updateStats() {
+  const cpu = Math.floor(20+Math.random()*40);
+  const mem = Math.floor(45+Math.random()*25);
+  document.getElementById('cpu').textContent = cpu+'%';
+  document.getElementById('mem').textContent = mem+'%';
+  document.getElementById('cpu-bar').style.width = cpu+'%';
+  document.getElementById('mem-bar').style.width = mem+'%';
+}
+setInterval(updateStats, 2000);
+updateStats();
+
+// ── UI helpers ─────────────────────────────────────────
+function addChat(who, text) {
+  const d = document.createElement('div');
+  d.className = `chat-msg ${who}`;
+  d.textContent = text;
+  const log = document.getElementById('chat-log');
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function addActivity(text) {
+  const d = document.createElement('div');
+  d.textContent = '► ' + text;
+  const log = document.getElementById('activity-log');
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function setOrbState(state) {
+  const orb = document.getElementById('orb');
+  const status = document.getElementById('orb-status');
+  const waves = document.getElementById('wave-bars');
+  orb.className = 'orb-core';
+  waves.className = 'wave-bars';
+  if (state === 'listening') { orb.classList.add('listening'); status.textContent = 'LISTENING'; }
+  else if (state === 'speaking') { orb.classList.add('speaking'); waves.classList.add('active'); status.textContent = 'SPEAKING'; }
+  else if (state === 'thinking') { orb.classList.add('thinking'); status.textContent = 'PROCESSING'; }
+  else { status.textContent = 'STANDBY'; }
+}
+
+function showTooltip(msg, duration=2500) {
+  const t = document.getElementById('tooltip');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ── Speak ──────────────────────────────────────────────
+function speakText(text) {
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = 1.0; utter.pitch = 0.85; utter.volume = 1;
+  const voices = speechSynthesis.getVoices();
+  const v = voices.find(v=>v.name.includes('Google UK English Male'))
+    || voices.find(v=>v.name.includes('Male'))
+    || voices.find(v=>v.lang==='en-US');
+  if (v) utter.voice = v;
+  setOrbState('speaking');
+  utter.onend = () => setOrbState('standby');
+  speechSynthesis.speak(utter);
+}
+
+// ── PC Command via Python backend ──────────────────────
+async function sendPCCommand(text) {
+  try {
+    const res = await fetch('http://localhost:5001/command', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text})
+    });
+    const data = await res.json();
+    return data.success ? data.response : null;
+  } catch(e) { return null; }
+}
+
+// ── Groq AI ────────────────────────────────────────────
+async function askSmileX(text) {
+  conversationHistory.push({role:'user',content:text});
+  const messages = [
+    {role:'system', content:'You are SmileX, a smart friendly AI like Iron Man JARVIS. Keep responses short, max 2 sentences, spoken out loud. Be cool and confident.'},
+    ...conversationHistory
+  ];
+  try {
+    const res = await fetch('http://localhost:5001/ask', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text})
+    });
+    const data = await res.json();
+    conversationHistory.push({role:'assistant',content:data.response});
+    return data.response;
+  } catch(e) {
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':`Bearer ${GROQ_API_KEY}`},
+        body:JSON.stringify({model:'llama-3.3-70b-versatile',messages,max_tokens:200})
+      });
+      const d = await r.json();
+      return d.choices[0].message.content;
+    } catch(e2) { return 'Connection error. Please check your setup.'; }
+  }
+}
+
+// ── Process Input ──────────────────────────────────────
+async function processInput(text) {
+  addChat('user', text);
+  addActivity('Command: ' + text);
+  setOrbState('thinking');
+
+  const pcResult = await sendPCCommand(text);
+  let reply;
+  if (pcResult) {
+    reply = pcResult;
+    addActivity('PC action executed');
+  } else {
+    reply = await askSmileX(text);
+    addActivity('AI response generated');
+  }
+  addChat('ai', reply);
+  speakText(reply);
+}
+
+// ── Send text ──────────────────────────────────────────
+async function sendText() {
+  const input = document.getElementById('text-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  await processInput(text);
+}
+
+document.getElementById('text-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendText();
+});
+
+// ── Manual Mic Button ──────────────────────────────────
+function toggleMic() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    showTooltip('❌ Use Google Chrome for voice!');
+    return;
+  }
+  if (micActive) {
+    recognition && recognition.stop();
+    return;
+  }
+  // Pause wake word while manually listening
+  try { wakeRecognition && wakeRecognition.stop(); } catch(e) {}
+  startCommandListening();
+}
+
+// ── Shutdown ───────────────────────────────────────────
+function shutdownUI() {
+  stopWakeWord();
+  addChat('system','— SmileX going offline... —');
+  speakText('SmileX going offline. Goodbye.');
+  setTimeout(() => {
+    document.body.style.transition = 'opacity 1s';
+    document.body.style.opacity = '0';
+    setTimeout(() => {
+      document.body.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100vh;
+        font-family:'Orbitron',monospace;color:#00f5ff;font-size:1.4rem;letter-spacing:8px;
+        text-shadow:0 0 30px #00f5ff;background:#000a14">SMILEX OFFLINE</div>`;
+      document.body.style.opacity='1';
+    }, 1000);
+  }, 1800);
+}
+
+// ── Boot ───────────────────────────────────────────────
+setTimeout(() => {
+  addChat('ai','SmileX is online! Click 👂 WAKE WORD button, then say "Hey SmileX" anytime!');
+  speakText('SmileX is online. Click the wake word button and say Hey SmileX anytime to talk to me.');
+}, 1200);
+</script>
+</body>
+</html>
